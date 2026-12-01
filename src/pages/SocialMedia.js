@@ -293,7 +293,7 @@ export default function SocialMedia() {
         ))}
       </div>
 
-      {prepared?.years.length > 1 && (activeTab === 'instagram' || activeTab === 'facebook') && (
+      {prepared && (activeTab === 'instagram' || activeTab === 'facebook') && (
         <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
           {prepared.years.map(y => (
             <button key={y} type="button" aria-pressed={prepared.year === y}
@@ -302,6 +302,9 @@ export default function SocialMedia() {
             </button>
           ))}
         </div>
+      )}
+      {error && (
+        <div style={{ color: 'var(--destructive)', fontSize: 13, padding: '20px 0' }}>{error}</div>
       )}
       {!error && <LoadWarning failed={failed} />}
       {!error && !social && (

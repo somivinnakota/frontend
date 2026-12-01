@@ -203,9 +203,9 @@ function ConferenceSummary({ workbook, fallback }) {
   if (!all) return fallback; // not a conference list: show the normal charts
 
   // With more than one year, show one year at a time (or all of them), like the KPI tracker.
-  const showYears = allYears.length > 1;
-  const year = choice ?? (showYears ? defaultYear(allYears) : 'all');
-  const conferences = year === 'all' ? all : all.filter(c => c.year === year);
+  const severalYears = allYears.length > 1;
+  const year = choice ?? (severalYears ? defaultYear(allYears) : allYears[0] ?? 'all');
+  const conferences = severalYears && year !== 'all' ? all.filter(c => c.year === year) : all;
   const years = [...new Set(conferences.map(c => c.year).filter(Boolean))].sort();
   const scope = tally(conferences.map(c => c.scope || 'Not specified'));
   const themes = tally(conferences.flatMap(c => (c.themes.size ? [...c.themes] : ['Not specified'])));
@@ -234,9 +234,9 @@ function ConferenceSummary({ workbook, fallback }) {
 
   return (
     <div>
-      {showYears && (
+      {allYears.length > 0 && (
         <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-          {[...allYears, 'all'].map(y => (
+          {(severalYears ? [...allYears, 'all'] : allYears).map(y => (
             <button key={y} type="button" aria-pressed={year === y}
               className={`tab-btn${year === y ? ' active' : ''}`} onClick={() => setChoice(y)}>
               {y === 'all' ? 'All years' : y}
@@ -261,9 +261,9 @@ function ConferenceSummary({ workbook, fallback }) {
         {hasAwards && <AwardsChart data={awardData} totals={awardTotals} height={hasCountries ? Math.max(220, countries.length * 30 + 20) : 220} />}
         {hasCountries && <Chart title="Country" sub="Where each conference was held (one per conference)" data={countries} horizontal />}
       </div>
-      {conferences.missing.length > 0 && (
+      {all.missing.length > 0 && (
         <div style={{ marginTop: 12, fontSize: 12, color: 'var(--muted-foreground)' }}>
-          Empty in this file, so not charted: {conferences.missing.join(', ')}. Fill them in and upload again to see those charts.
+          Empty in this file, so not charted: {all.missing.join(', ')}. Fill them in and upload again to see those charts.
         </div>
       )}
     </div>

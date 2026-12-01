@@ -70,9 +70,10 @@ function validDate(y, mo, d) {
   return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d ? date : null;
 }
 
-// Written dates: "12 March 2026", "12th Mar 2026", "March 12, 2026", "Tuesday 3 February 2026", "May 2026"
+// Written dates: "12 March 2026", "12th Mar 2026", "12-Mar-2026", "12-Mar-26", "March 12, 2026",
+// "Tuesday 3 February 2026", "May 2026"
 const MONTH_PATTERN = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-const DAY_MONTH_YEAR = new RegExp(`^(?:[a-z]+,?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_PATTERN}\\.?,?\\s+(\\d{4})$`, 'i');
+const DAY_MONTH_YEAR = new RegExp(`^(?:[a-z]+,?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?[\\s/-]+${MONTH_PATTERN}\\.?,?[\\s/-]+(\\d{4}|\\d{2})$`, 'i');
 const MONTH_DAY_YEAR = new RegExp(`^(?:[a-z]+,?\\s+)?${MONTH_PATTERN}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})$`, 'i');
 const MONTH_YEAR = new RegExp(`^${MONTH_PATTERN}\\.?\\s+(\\d{4})$`, 'i');
 const monthNumber = name =>
@@ -91,7 +92,7 @@ function parseDate(val) {
   m = s.match(/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})$/);
   if (m) return validDate(Number(m[1]), Number(m[2]), Number(m[3]));
   m = s.match(DAY_MONTH_YEAR);
-  if (m) return validDate(Number(m[3]), monthNumber(m[2]), Number(m[1]));
+  if (m) return validDate(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), monthNumber(m[2]), Number(m[1]));
   m = s.match(MONTH_DAY_YEAR);
   if (m) return validDate(Number(m[3]), monthNumber(m[1]), Number(m[2]));
   m = s.match(MONTH_YEAR);
@@ -99,6 +100,25 @@ function parseDate(val) {
   return null;
 }
 const isDate = v => parseDate(v) !== null;
+
+// Dates written without a year, as some trackers do: "20-Jan", "20 January", "Jan 20th", "20/01".
+const DAY_MONTH = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?[\\s/-]+${MONTH_PATTERN}\\.?$`, 'i');
+const MONTH_DAY = new RegExp(`^${MONTH_PATTERN}\\.?[\\s/-]+(\\d{1,2})(?:st|nd|rd|th)?$`, 'i');
+const DAY_SLASH_MONTH = /^(\d{1,2})[/.](\d{1,2})$/;
+
+// The same date in the given year, as 'YYYY-MM-DD', or null if it isn't a date without a year.
+function dateInYear(val, year) {
+  if (typeof val !== 'string') return null;
+  const s = val.trim();
+  let m = s.match(DAY_MONTH);
+  let date = m && validDate(year, monthNumber(m[2]), Number(m[1]));
+  if (!m) { m = s.match(MONTH_DAY); date = m && validDate(year, monthNumber(m[1]), Number(m[2])); }
+  if (!m) { m = s.match(DAY_SLASH_MONTH); date = m && validDate(year, Number(m[2]), Number(m[1])); }
+  return date ? toISODate(date) : null;
+}
+
+// A year written in a file or tab name, e.g. "Press Tracker (2025).csv".
+const yearInName = name => Number(String(name || '').match(/(?:^|\D)(20\d{2})(?!\d)/)?.[1]) || null;
 
 /* =========================================================
    Column detection and aggregation
@@ -191,13 +211,19 @@ export function summarise(rows, field) {
    Years
    ========================================================= */
 
-// The years a sheet covers, read from its first date column. Rows without a readable date
-// belong to no year, so they only show under "All years".
+// A row's year: from its date, or else from a "Year" column. Rows with neither belong to no year,
+// so they only show under "All years".
+function yearOfRow(row, dateField, yearField) {
+  return (dateField && parseDate(row[dateField])?.getFullYear()) || Number(row[yearField]) || null;
+}
+
+// The years a sheet covers, from its first date column and any "Year" column.
 export function yearsOf(sheet) {
-  const dateField = detectFields(sheet.headers, sheet.rows).find(f => f.kind === 'date')?.header;
-  if (!dateField) return { dateField: null, years: [] };
-  const years = new Set(sheet.rows.map(r => parseDate(r[dateField])?.getFullYear()).filter(Boolean));
-  return { dateField, years: [...years].sort((a, b) => a - b) };
+  const dateField = detectFields(sheet.headers, sheet.rows).find(f => f.kind === 'date')?.header ?? null;
+  const yearField = sheet.headers.find(h => /^year$/i.test(String(h).trim())) ?? null;
+  if (!dateField && !yearField) return { dateField, yearField, years: [] };
+  const years = new Set(sheet.rows.map(r => yearOfRow(r, dateField, yearField)).filter(y => y >= 1900 && y <= 2100));
+  return { dateField, yearField, years: [...years].sort((a, b) => a - b) };
 }
 
 // The year a page opens on: this year if the sheet has it, otherwise the latest year before it,
@@ -208,8 +234,8 @@ export function defaultYear(years, thisYear = new Date().getFullYear()) {
 }
 
 // Only one year's rows. Section headings are left out, because they can't be tied to a year.
-export function sheetForYear(sheet, dateField, year) {
-  const rows = sheet.rows.filter(r => parseDate(r[dateField])?.getFullYear() === year);
+export function sheetForYear(sheet, { dateField, yearField }, year) {
+  const rows = sheet.rows.filter(r => yearOfRow(r, dateField, yearField) === year);
   return { ...sheet, rows, layout: rows.map((_, index) => ({ type: 'row', index })) };
 }
 /* =========================================================
@@ -240,11 +266,16 @@ function makeUniqueHeaders(rawHeaders) {
 
 // Returns data rows (used for charts) plus a layout that keeps the sheet's original
 // order, including label rows like "Q1" or notes, for the table.
-export function parseSheet(XLSX, name, worksheet) {
+// With `tidy` (pages without their own summary, such as Press and Events), it also:
+//   - skips title lines above the headings ("Press"): the headings are the first line with 2+ cells;
+//   - gives dates without a year ("20-Jan") the year in the tab or file name ("2025 Press Tracker"),
+//     and adds a Year column from that name for rows with no date, so every row lands in its year.
+export function parseSheet(XLSX, name, worksheet, { fileName = '', tidy = false } = {}) {
   const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null, raw: true, blankrows: false });
   if (matrix.length === 0) return { name, headers: [], rows: [], layout: [] };
 
-  const [headerRow, ...dataRows] = matrix;
+  const headerIndex = tidy ? Math.max(0, matrix.slice(0, 10).findIndex(r => r.filter(v => !isEmpty(v)).length >= 2)) : 0;
+  const [headerRow, ...dataRows] = matrix.slice(headerIndex);
   const width = dataRows.reduce((w, r) => Math.max(w, r.length), headerRow.length);
 
   const filledCount = row => {
@@ -258,7 +289,10 @@ export function parseSheet(XLSX, name, worksheet) {
   // so a genuine one-column list is never mistaken for labels.
   const singleCellRows = contentRows.filter(row => filledCount(row) === 1).length;
   const detectLabels = width >= LABEL_MIN_COLUMNS && singleCellRows < contentRows.length * LABEL_MAX_SHARE;
-  const isLabelRow = row => detectLabels && filledCount(row) === 1;
+  // In tidy reading, a line starting with a quarter ("Q1") is always a heading, even with a stray
+  // value elsewhere on the line.
+  const isQuarterLine = row => tidy && /^q[1-4]$/i.test(String(row.find(v => !isEmpty(v)) ?? '').trim());
+  const isLabelRow = row => (detectLabels && filledCount(row) === 1) || isQuarterLine(row);
 
   // Keep a column if it has a header or data outside label rows; drops phantom columns
   // and columns used only for labels (like an unnamed column holding "Q1", "Q2").
@@ -281,10 +315,25 @@ export function parseSheet(XLSX, name, worksheet) {
     }
   }
 
+  const year = tidy && (yearInName(name) || yearInName(fileName));
+  if (year) addYear(headers, rows, year);
   return { name, headers, rows, layout };
 }
 
-export function readFile(file) {
+// Dates without a year get the file's year, and rows that still have no dated year get a Year column.
+function addYear(headers, rows, year) {
+  const dateHeaders = headers.filter(h => /\bdate\b/i.test(h));
+  for (const row of rows) {
+    for (const h of dateHeaders) row[h] = dateInYear(row[h], year) ?? row[h];
+  }
+  if (headers.some(h => /^year$/i.test(h.trim()))) return;
+  const dated = row => dateHeaders.some(h => parseDate(row[h]));
+  if (rows.every(dated)) return;
+  headers.push('Year');
+  for (const row of rows) row.Year = (dateHeaders.map(h => parseDate(row[h])).find(Boolean)?.getFullYear()) ?? year;
+}
+
+export function readFile(file, { tidy = false } = {}) {
   const ext = getExtension(file.name);
   const isCsv = ext === 'csv';
 
@@ -306,7 +355,7 @@ export function readFile(file) {
         const workbook = isCsv
           ? XLSX.read(decodeText(reader.result), { type: 'string', raw: true })
           : XLSX.read(reader.result, { type: 'array', cellDates: true });
-        const sheets = workbook.SheetNames.map(name => parseSheet(XLSX, name, workbook.Sheets[name]));
+        const sheets = workbook.SheetNames.map(name => parseSheet(XLSX, name, workbook.Sheets[name], { fileName: file.name, tidy }));
         resolve({ fileName: file.name, sheets });
       } catch (err) {
         console.error('Failed to parse file:', err);
@@ -858,7 +907,7 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
     setError('');
     setBusy(true);
     try {
-      const upload = await readFile(file);
+      const upload = await readFile(file, { tidy: !Summary });
       setBusy(false);
       await startPreview(upload);
     } catch (err) {
@@ -892,13 +941,12 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
   // Year buttons, for sheets with dates in more than one year. Pages with their own summary
   // (KPI tracker, Conference list) handle years themselves. The choice resets when the view changes.
   const [yearChoice, setYearChoice] = useState({ viewKey: null, year: null });
-  const { dateField, years } = useMemo(
-    () => (sheet && !Summary ? yearsOf(sheet) : { dateField: null, years: [] }),
-    [sheet, Summary],
-  );
-  const showYears = years.length > 1;
-  const year = (yearChoice.viewKey === viewKey && yearChoice.year) || (showYears ? defaultYear(years) : 'all');
-  const shown = showYears && year !== 'all' ? sheetForYear(sheet, dateField, year) : sheet;
+  const yearInfo = useMemo(() => (sheet && !Summary ? yearsOf(sheet) : { years: [] }), [sheet, Summary]);
+  const { years } = yearInfo;
+  const severalYears = years.length > 1;
+  const year = (yearChoice.viewKey === viewKey && yearChoice.year) || (severalYears ? defaultYear(years) : years[0] ?? 'all');
+  // With a single year there is nothing to filter, so rows without a readable date stay in view.
+  const shown = severalYears && year !== 'all' ? sheetForYear(sheet, yearInfo, year) : sheet;
   const shownKey = `${viewKey}-${year}`;
 
   return (
@@ -1017,9 +1065,9 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
             </div>
           )}
 
-                    {showYears && (
+                    {years.length > 0 && (
             <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-              {[...years, 'all'].map(y => (
+              {(severalYears ? [...years, 'all'] : years).map(y => (
                 <button key={y} type="button" aria-pressed={year === y}
                   className={`tab-btn${year === y ? ' active' : ''}`}
                   onClick={() => setYearChoice({ viewKey, year: y })}>
