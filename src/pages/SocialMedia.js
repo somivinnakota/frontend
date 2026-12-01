@@ -14,9 +14,7 @@ import {
   MONTH_NAMES, withLabels, forYear, upToDay, sumValues, peakValue,
   aggregateByMonth, formatDayMonth, compactTick,
 } from '../utils/social';
-
-const tooltipStyle = { fontSize: 12, border: '1px solid #e5e7eb', borderRadius: 6 };
-const axisTick = { fontSize: 10, fill: '#9ca3af' };
+import { tooltipStyle, axisTick } from '../components/ChartStyles';
 
 const INSTAGRAM_CARDS = [
   ['ig-reach', 'Total reach'], ['ig-views', 'Total views'], ['ig-interactions', 'Total interactions'], ['ig-visits', 'Profile visits'],

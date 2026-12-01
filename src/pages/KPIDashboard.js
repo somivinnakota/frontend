@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import SmartSheet from '../components/SmartSheet';
-
+import { tooltipStyle, axisTick } from '../components/ChartStyles';
 // Reads a KPI tracker laid out as: one row per KPI, grouped under goal rows, with columns for
 // each quarter's result and each year's target and result. Columns are recognised from the words
 // in the header rows ("1Q22 Result", "2022", "Target", "Result", "Q1" under "2024"), not from fixed
@@ -171,8 +171,6 @@ export function analyseKpis(sheet) {
   return { goals: goals.filter(g => g.kpis.length), kpis, years, errors, hasData, disaggregated: kpis.some(k => k.part || depth(k.id) > 2) };
 }
 
-const axisTick = { fontSize: 10, fill: 'var(--muted-foreground)' };
-const tooltipStyle = { fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--card)' };
 const cell = { padding: '8px 10px', fontSize: 12, verticalAlign: 'middle' };
 const num = { ...cell, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const label = k => `${k.id} ${k.name}`.trim();

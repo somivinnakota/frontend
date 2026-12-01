@@ -5,14 +5,13 @@ import { API_BASE } from '../config';
 import { errorMessage } from '../utils/errors';
 import { MONTH_NAMES } from '../utils/social';
 import MetricInfo from './MetricInfo';
+import { tooltipStyle, axisTick } from './ChartStyles';
 
 // Newsletter performance from Mailchimp. A filter picks which campaigns count as newsletters
 // (by audience, folder and/or a word in the name), and every figure below uses only those.
 // Averages are per newsletter: each newsletter's rate is worked out, then averaged.
 
 const STORAGE_KEY = 'mailchimp-newsletter-filter';
-const tooltipStyle = { fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--card)' };
-const axisTick = { fontSize: 10, fill: 'var(--muted-foreground)' };
 const sectionLabel = { fontSize: 10, color: 'var(--muted-foreground)', margin: '22px 0 10px', fontWeight: 600, letterSpacing: '0.1em' };
 const smallNote = { fontSize: 10, color: 'var(--muted-foreground)', marginTop: 2 };
 const fieldStyle = {

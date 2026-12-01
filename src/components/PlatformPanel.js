@@ -4,6 +4,7 @@ import {
 } from 'recharts';
 import { MONTH_NAMES, withLabels, formatDayMonth, compactTick } from '../utils/social';
 import MetricInfo, { glossaryIdForLabel } from './MetricInfo';
+import { tooltipStyle, axisTick } from './ChartStyles';
 
 // Shows any platform's uploaded data in the same style as the Instagram and Facebook tabs.
 // The comparison is chosen from the data itself:
@@ -41,8 +42,6 @@ function pickHeadline(totals) {
   return picked;
 }
 
-const tooltipStyle = { fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--card)' };
-const axisTick = { fontSize: 10, fill: 'var(--muted-foreground)' };
 const sectionLabel = { fontSize: 10, color: 'var(--muted-foreground)', margin: '22px 0 10px', fontWeight: 600, letterSpacing: '0.1em' };
 const smallNote = { fontSize: 10, color: 'var(--muted-foreground)', marginTop: 2 };
 // Long post texts are cut to two lines; the full text shows on hover.

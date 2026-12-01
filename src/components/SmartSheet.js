@@ -6,6 +6,7 @@ import {
 import UploadPreview from './UploadPreview';
 import { getSheet, previewUpload, applyUpload, undoLast, clearSheet, removeTab } from '../utils/sheets';
 import { errorMessage } from '../utils/errors';
+import { tooltipStyle, axisTick } from './ChartStyles';
 
 /* =========================================================
    Config
@@ -390,8 +391,6 @@ const visuallyHidden = {
   overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
 };
 
-const axisTick = { fontSize: 10, fill: 'var(--muted-foreground)' };
-const tooltipStyle = { fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--card)' };
 const pickerLabelStyle = {
   fontSize: 10, color: 'var(--muted-foreground)', marginBottom: 4,
   fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase',

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Legend } from 'recharts';
 import SmartSheet from '../components/SmartSheet';
+import { tooltipStyle, axisTick } from '../components/ChartStyles';
 
 // Columns are found by the words in their headers, not by exact names or positions.
 const COLUMN = {
@@ -148,8 +149,6 @@ function tally(values) {
   }).sort((a, b) => (a.name === 'Not specified') - (b.name === 'Not specified') || b.value - a.value);
 }
 
-const axisTick = { fontSize: 10, fill: 'var(--muted-foreground)' };
-const tooltipStyle = { fontSize: 12, border: '1px solid var(--border)', borderRadius: 6, background: 'var(--card)' };
 
 function Chart({ title, sub, data, horizontal, height }) {
   return (
