@@ -177,6 +177,7 @@ export default function SocialMedia() {
   const [social, setSocial] = useState(null);
   const [metaStatus, setMetaStatus] = useState(null);
   const [error, setError] = useState('');
+  const [yearChoice, setYearChoice] = useState(null); // null = the newest year with data
   const [failed, failedToLoad] = useLoadFailures();
 
   const loadSocial = useCallback(() => {
@@ -192,19 +193,24 @@ export default function SocialMedia() {
     loadSocial();
   }, [loadSocial, failedToLoad]);
 
-  // Split every series into this year and last year, both with chart labels.
+  // Split every series into the chosen year and the year before, both with chart labels.
   const prepared = useMemo(() => {
-    // Latest day per platform, from the Instagram and Facebook data only.
-    const latestFor = prefix => Object.entries(social?.series || {})
-      .filter(([key, rows]) => key.startsWith(prefix) && rows.length)
-      .map(([, rows]) => rows[rows.length - 1].date)
+    // Every year with Instagram or Facebook data. The page opens on the newest.
+    const metaRows = Object.entries(social?.series || {})
+      .filter(([key]) => key.startsWith('ig-') || key.startsWith('fb-'))
+      .flatMap(([, rows]) => rows);
+    const years = [...new Set(metaRows.map(r => Number(r.date.slice(0, 4))))].sort((a, b) => a - b);
+    if (!years.length) return null;
+    const year = years.includes(yearChoice) ? yearChoice : years[years.length - 1];
+    const prevYear = year - 1;
+    // Each platform's latest day in that year.
+    const latestFor = prefix => Object.entries(social.series)
+      .filter(([key]) => key.startsWith(prefix))
+      .flatMap(([, rows]) => rows.map(r => r.date))
+      .filter(date => date.startsWith(`${year}-`))
       .sort()
       .pop() || null;
     const latest = { instagram: latestFor('ig-'), facebook: latestFor('fb-') };
-    const newest = [latest.instagram, latest.facebook].filter(Boolean).sort().pop();
-    if (!newest) return null;
-    const year = Number(newest.slice(0, 4));
-    const prevYear = year - 1;
     const series = {};
     for (const [name, rows] of Object.entries(social.series)) {
       series[name] = {
@@ -230,8 +236,8 @@ export default function SocialMedia() {
       return { current: peakValue(current), previous: covered(name) ? peakValue(previous) : null };
     };
     const hasData = name => (social.series[name] || []).length > 0;
-    return { year, prevYear, series, toDate, peakToDate, latest, hasData };
-  }, [social]);
+    return { years, year, prevYear, series, toDate, peakToDate, latest, hasData };
+  }, [social, yearChoice]);
 
   const engagementRate = fbStats?.followers_count > 0
     ? `${((fbStats.talking_about_count / fbStats.followers_count) * 100).toFixed(2)}%`
@@ -287,8 +293,15 @@ export default function SocialMedia() {
         ))}
       </div>
 
-      {error && (
-        <div style={{ color: 'var(--destructive)', fontSize: 13, padding: '20px 0' }}>{error}</div>
+      {prepared?.years.length > 1 && (activeTab === 'instagram' || activeTab === 'facebook') && (
+        <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
+          {prepared.years.map(y => (
+            <button key={y} type="button" aria-pressed={prepared.year === y}
+              className={`tab-btn${prepared.year === y ? ' active' : ''}`} onClick={() => setYearChoice(y)}>
+              {y}
+            </button>
+          ))}
+        </div>
       )}
       {!error && <LoadWarning failed={failed} />}
       {!error && !social && (

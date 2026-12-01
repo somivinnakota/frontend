@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Legend } from 'recharts';
-import SmartSheet from '../components/SmartSheet';
+import SmartSheet, { defaultYear } from '../components/SmartSheet';
 import { tooltipStyle, axisTick } from '../components/ChartStyles';
 
 // Columns are found by the words in their headers, not by exact names or positions.
@@ -197,9 +197,15 @@ function AwardsChart({ data, totals, height = 220 }) {
 }
 
 function ConferenceSummary({ workbook, fallback }) {
-  const conferences = useMemo(() => analyseConferences(workbook), [workbook]);
-  if (!conferences) return fallback; // not a conference list: show the normal charts
+  const all = useMemo(() => analyseConferences(workbook), [workbook]);
+  const allYears = all ? [...new Set(all.map(c => c.year).filter(Boolean))].sort() : [];
+  const [choice, setChoice] = useState(null); // null = the default year
+  if (!all) return fallback; // not a conference list: show the normal charts
 
+  // With more than one year, show one year at a time (or all of them), like the KPI tracker.
+  const showYears = allYears.length > 1;
+  const year = choice ?? (showYears ? defaultYear(allYears) : 'all');
+  const conferences = year === 'all' ? all : all.filter(c => c.year === year);
   const years = [...new Set(conferences.map(c => c.year).filter(Boolean))].sort();
   const scope = tally(conferences.map(c => c.scope || 'Not specified'));
   const themes = tally(conferences.flatMap(c => (c.themes.size ? [...c.themes] : ['Not specified'])));
@@ -228,6 +234,16 @@ function ConferenceSummary({ workbook, fallback }) {
 
   return (
     <div>
+      {showYears && (
+        <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
+          {[...allYears, 'all'].map(y => (
+            <button key={y} type="button" aria-pressed={year === y}
+              className={`tab-btn${year === y ? ' active' : ''}`} onClick={() => setChoice(y)}>
+              {y === 'all' ? 'All years' : y}
+            </button>
+          ))}
+        </div>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginBottom: 16 }}>
         {cards.map(([label, value]) => (
           <div key={label} className="kpi-card"><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div></div>

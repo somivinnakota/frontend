@@ -188,6 +188,31 @@ export function summarise(rows, field) {
 }
 
 /* =========================================================
+   Years
+   ========================================================= */
+
+// The years a sheet covers, read from its first date column. Rows without a readable date
+// belong to no year, so they only show under "All years".
+export function yearsOf(sheet) {
+  const dateField = detectFields(sheet.headers, sheet.rows).find(f => f.kind === 'date')?.header;
+  if (!dateField) return { dateField: null, years: [] };
+  const years = new Set(sheet.rows.map(r => parseDate(r[dateField])?.getFullYear()).filter(Boolean));
+  return { dateField, years: [...years].sort((a, b) => a - b) };
+}
+
+// The year a page opens on: this year if the sheet has it, otherwise the latest year before it,
+// so a calendar that already lists next year's events doesn't open on a nearly empty year.
+export function defaultYear(years, thisYear = new Date().getFullYear()) {
+  if (years.includes(thisYear)) return thisYear;
+  return [...years].reverse().find(y => y < thisYear) ?? years[years.length - 1];
+}
+
+// Only one year's rows. Section headings are left out, because they can't be tied to a year.
+export function sheetForYear(sheet, dateField, year) {
+  const rows = sheet.rows.filter(r => parseDate(r[dateField])?.getFullYear() === year);
+  return { ...sheet, rows, layout: rows.map((_, index) => ({ type: 'row', index })) };
+}
+/* =========================================================
    File reading
    ========================================================= */
 
@@ -864,6 +889,18 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
   // next one into its place.
   const viewKey = workbook ? `${last?.at || workbook.fileName}-${activeSheet}-${sheet?.name}` : 'empty';
 
+  // Year buttons, for sheets with dates in more than one year. Pages with their own summary
+  // (KPI tracker, Conference list) handle years themselves. The choice resets when the view changes.
+  const [yearChoice, setYearChoice] = useState({ viewKey: null, year: null });
+  const { dateField, years } = useMemo(
+    () => (sheet && !Summary ? yearsOf(sheet) : { dateField: null, years: [] }),
+    [sheet, Summary],
+  );
+  const showYears = years.length > 1;
+  const year = (yearChoice.viewKey === viewKey && yearChoice.year) || (showYears ? defaultYear(years) : 'all');
+  const shown = showYears && year !== 'all' ? sheetForYear(sheet, dateField, year) : sheet;
+  const shownKey = `${viewKey}-${year}`;
+
   return (
     <div className="page">
       <div className="page-header">
@@ -980,6 +1017,18 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
             </div>
           )}
 
+                    {showYears && (
+            <div role="group" aria-label="Year" style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
+              {[...years, 'all'].map(y => (
+                <button key={y} type="button" aria-pressed={year === y}
+                  className={`tab-btn${year === y ? ' active' : ''}`}
+                  onClick={() => setYearChoice({ viewKey, year: y })}>
+                  {y === 'all' ? 'All years' : y}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="tab-row">
             <button type="button" aria-pressed={activeTab === 'charts'}
               className={`tab-btn${activeTab === 'charts' ? ' active' : ''}`}
@@ -993,9 +1042,9 @@ export default function SmartSheet({ title = 'Data', subtitle = '', eyebrow, sum
             </button>
           </div>
 
-          {activeTab === 'table' ? <DataTable key={viewKey} sheet={sheet} />
+          {activeTab === 'table' ? <DataTable key={shownKey} sheet={shown} />
             : Summary ? <Summary key={viewKey} workbook={workbook} sheet={sheet} fallback={<SmartChart sheet={sheet} countLabel={countLabel} />} />
-            : <SmartChart key={viewKey} sheet={sheet} countLabel={countLabel} />}
+            : <SmartChart key={shownKey} sheet={shown} countLabel={countLabel} />}
         </>
       )}
     </div>
